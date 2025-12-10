@@ -48,8 +48,14 @@ MODE_ATOM          EQU 9    ; Atom-style electrons
 MODE_WAVE_GRID     EQU 10   ; 8x6 wave grid
 MODE_FIREBALL      EQU 11   ; Fireball
 MODE_GASBALL       EQU 12   ; Gas ball swirl
+MODE_WATER_RIPPLE  EQU 13   ; Water ripple pulse
+MODE_WATER_SWIRL   EQU 14   ; Water circular swirl
+MODE_WATER_COMPRESS EQU 15  ; Water wave compress
+MODE_WATER_FLOW    EQU 16   ; Water diagonal flow
+MODE_WATER_VORTEX  EQU 17   ; Water vortex pull
+MODE_WATER_CROSS   EQU 18   ; Water cross wave
 
-MAX_MODE           EQU MODE_GASBALL
+MAX_MODE           EQU MODE_WATER_CROSS
 
 ;***************************************************************************
 ; HEADER SECTION
@@ -106,23 +112,35 @@ check_mode:
                 CMPA #MODE_SPRAY
                 BEQ draw_spray
                 CMPA #MODE_WAVES
-                BEQ draw_waves
+                LBEQ draw_waves
                 CMPA #MODE_ORBIT
-                BEQ draw_orbit
+                LBEQ draw_orbit
                 CMPA #MODE_DISSOLVE
-                BEQ draw_dissolve
+                LBEQ draw_dissolve
                 CMPA #MODE_BRIGHT
-                BEQ draw_bright
+                LBEQ draw_bright
                 CMPA #MODE_SPIN_ORB
-                BEQ draw_spin_orb
+                LBEQ draw_spin_orb
                 CMPA #MODE_ATOM
-                BEQ draw_atom
+                LBEQ draw_atom
                 CMPA #MODE_WAVE_GRID
-                BEQ draw_wave_grid_mode
+                LBEQ draw_wave_grid_mode
                 CMPA #MODE_FIREBALL
                 LBEQ draw_fireball
                 CMPA #MODE_GASBALL
                 LBEQ draw_gasball
+                CMPA #MODE_WATER_RIPPLE
+                LBEQ draw_water_ripple_mode
+                CMPA #MODE_WATER_SWIRL
+                LBEQ draw_water_swirl_mode
+                CMPA #MODE_WATER_COMPRESS
+                LBEQ draw_water_compress_mode
+                CMPA #MODE_WATER_FLOW
+                LBEQ draw_water_flow_mode
+                CMPA #MODE_WATER_VORTEX
+                LBEQ draw_water_vortex_mode
+                CMPA #MODE_WATER_CROSS
+                LBEQ draw_water_cross_mode
                 
 draw_fountain:
                 LDU      #FX_TITLE_FOUNTAIN
@@ -134,37 +152,37 @@ draw_crumble:
                 LDU      #FX_TITLE_CRUMBLE
                 JSR      DRAW_TITLE
                 JSR      draw_crumble_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_breathe:
                 LDU      #FX_TITLE_BREATHE
                 JSR      DRAW_TITLE
                 JSR      draw_breathe_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_spray:
                 LDU      #FX_TITLE_SPRAY
                 JSR      DRAW_TITLE
                 JSR      draw_spray_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_waves:
                 LDU      #FX_TITLE_WAVES
                 JSR      DRAW_TITLE
                 JSR      draw_waves_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_orbit:
                 LDU      #FX_TITLE_ORBIT
                 JSR      DRAW_TITLE
                 JSR      draw_orbit_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_dissolve:
                 LDU      #FX_TITLE_DISSOLVE
                 JSR      DRAW_TITLE
                 JSR      draw_dissolve_effect
-                BRA      frame_end
+                LBRA      frame_end
                 
 draw_bright:
                 LDU      #FX_TITLE_BRIGHT
@@ -201,6 +219,42 @@ draw_gasball:
                 JSR      DRAW_TITLE
                 JSR      draw_gas_ball_effect
                 BRA      frame_end
+
+draw_water_ripple_mode:
+                LDU      #FX_TITLE_WATER_RIPPLE
+                JSR      DRAW_TITLE
+                JSR      draw_water_ripple
+                BRA      frame_end
+
+draw_water_swirl_mode:
+                LDU      #FX_TITLE_WATER_SWIRL
+                JSR      DRAW_TITLE
+                JSR      draw_water_swirl
+                BRA      frame_end
+
+draw_water_compress_mode:
+                LDU      #FX_TITLE_WATER_COMPRESS
+                JSR      DRAW_TITLE
+                JSR      draw_water_compress
+                BRA      frame_end
+
+draw_water_flow_mode:
+                LDU      #FX_TITLE_WATER_FLOW
+                JSR      DRAW_TITLE
+                JSR      draw_water_flow
+                BRA      frame_end
+
+draw_water_vortex_mode:
+                LDU      #FX_TITLE_WATER_VORTEX
+                JSR      DRAW_TITLE
+                JSR      draw_water_vortex
+                BRA      frame_end
+
+draw_water_cross_mode:
+                LDU      #FX_TITLE_WATER_CROSS
+                JSR      DRAW_TITLE
+                JSR      draw_water_cross
+                BRA      frame_end
                 
 frame_end:
                 INC frame_counter
@@ -230,6 +284,7 @@ DRAW_TITLE:
                 INCLUDE "effects_particle.i"
                 INCLUDE "effects_orbit.i"
                 INCLUDE "effects_energy.i"
+                INCLUDE "effects_water.i"
                 INCLUDE "math_helpers.i"
 
 ;***************************************************************************

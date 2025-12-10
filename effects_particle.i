@@ -81,64 +81,87 @@ fountain_draw:
 
 ;***************************************************************************
 ; Effect 4: Spray
+; 100-dot directional-ish spray, constrained to a 10x10 square
 ;***************************************************************************
 draw_spray_effect:
+                ; Set a reasonably short scale so all dots fit timing-wise
                 LDA #50
                 STA VIA_t1_cnt_lo
-                
-                LDA frame_counter
-                LSLA
-                STA spray_direction
-                
-                LDB #8
+
+                ; Use up to 100 dots for the spray
+                LDB #100
                 STB particle_count
                 CLR particle_index
-                
-spray_loop:
-                LDA particle_index
-                ADDA frame_counter
-                ANDA #$0F
-                STA temp_radius
-                
-                LDA spray_direction
-                ADDA particle_index
-                ADDA particle_index
-                ADDA particle_index
-                SUBA #12
-                STA temp_angle
-                
-                LDA temp_angle
-                JSR calc_sine
-                LDB temp_radius
-                JSR multiply_by_b
-                STA temp_x
-                
-                LDA temp_angle
-                JSR calc_cosine
-                LDB temp_radius
-                JSR multiply_by_b
-                STA temp_y
-                
-                LDA temp_radius
-                CMPA #8
-                BLT spray_bright
+
+                ; Slightly dimmer dots for the spray itself
                 JSR Intensity_3F
-                BRA spray_draw
-spray_bright:
-                JSR Intensity_7F
-                
-spray_draw:
+
+spray_loop:
+                ; temp_phase = (frame_counter + particle_index) & $1F
+                LDA frame_counter
+                ADDA particle_index
+                ANDA #$1F
+                STA temp_phase
+
+                ; -------------------------------
+                ; Compute Y position
+                ;   Y starts near 0 and rises a bit,
+                ;   but is clamped to a 10x10 square.
+                ;   temp_y = ((temp_phase & $0F) - 8) clamped to [-5,5]
+                ; -------------------------------
+                LDA temp_phase
+                ANDA #$0F        ; 0..15
+                SUBA #8          ; -8..7
+
+                ; Clamp high to +5
+                CMPA #5
+                BLE spray_y_hi_ok
+                LDA #5
+spray_y_hi_ok:
+                ; Clamp low to -5
+                CMPA #-5
+                BGE spray_y_lo_ok
+                LDA #-5
+spray_y_lo_ok:
+                STA temp_y
+
+                ; -------------------------------
+                ; Compute X position
+                ;   X is a pseudo-random spread based on
+                ;   index and frame, also clamped to [-5,5].
+                ; -------------------------------
+                LDB particle_index
+                ADDB frame_counter
+                ANDB #$0F        ; 0..15
+                SUBB #8          ; -8..7
+
+                ; Clamp high to +5
+                CMPB #5
+                BLE spray_x_hi_ok
+                LDB #5
+spray_x_hi_ok:
+                ; Clamp low to -5
+                CMPB #-5
+                BGE spray_x_lo_ok
+                LDB #-5
+spray_x_lo_ok:
+                STB temp_x
+
+                ; Move and draw the dot
                 LDA temp_y
                 LDB temp_x
                 JSR Moveto_d
                 JSR Dot_here
-                
+
+                ; Next dot
                 INC particle_index
                 DEC particle_count
                 BNE spray_loop
-                
+
+                ; Restore brighter global intensity for the rest of the frame
                 JSR Intensity_5F
                 RTS
+
 
 ;***************************************************************************
 ; Effect 7: Dissolve

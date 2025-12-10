@@ -1,4 +1,3 @@
-
 ;***************************************************************************
 ; DATA SECTION - Effect titles
 ;***************************************************************************
@@ -54,4 +53,27 @@ FX_TITLE_FIREBALL:
 FX_TITLE_GASBALL:
                     DB       "GAS BALL"
                     DB       $80
- 
+
+FX_TITLE_WATER_RIPPLE:
+                    DB       "RIPPLE PULSE"
+                    DB       $80
+
+FX_TITLE_WATER_SWIRL:
+                    DB       "CIRCULAR SWIRL"
+                    DB       $80
+
+FX_TITLE_WATER_COMPRESS:
+                    DB       "WAVE COMPRESS"
+                    DB       $80
+
+FX_TITLE_WATER_FLOW:
+                    DB       "DIAGONAL FLOW"
+                    DB       $80
+
+FX_TITLE_WATER_VORTEX:
+                    DB       "VORTEX PULL"
+                    DB       $80
+
+FX_TITLE_WATER_CROSS:
+                    DB       "CROSS WAVE"
+                    DB       $80
