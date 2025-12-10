@@ -151,7 +151,7 @@ draw_fountain:
 draw_crumble:
                 LDU      #FX_TITLE_CRUMBLE
                 JSR      DRAW_TITLE
-                JSR      draw_crumble_effect
+                JSR      draw_crumble_enhanced
                 LBRA      frame_end
                 
 draw_breathe:

@@ -88,74 +88,6 @@ lr10_done:
 
 ; Effect 2: Crumble
 ;***************************************************************************
-draw_crumble_effect:
-                LDA #45
-                STA VIA_t1_cnt_lo
-                
-                LDB #20
-                STB particle_count
-                CLR particle_index
-                
-crumble_loop:
-                LDA particle_index
-                LSLA
-                LSLA
-                LSLA
-                ADDA particle_index
-                STA temp_angle
-                
-                LDA temp_angle
-                JSR calc_sine
-                LDB #10
-                JSR multiply_by_b
-                STA temp_x
-                
-                LDA temp_angle
-                JSR calc_cosine
-                LDB #10
-                JSR multiply_by_b
-                
-                PSHS A
-                LDA frame_counter
-                LSRA
-                SUBA particle_index
-                ANDA #$1F
-                CMPA #20
-                BLT crumble_fall_ok
-                LDA #20
-crumble_fall_ok:
-                NEGA
-                ADDA ,S+
-                STA temp_y
-                
-                LDA frame_counter
-                SUBA particle_index
-                ANDA #$1F
-                CMPA #10
-                BLT crumble_bright
-                CMPA #18
-                BLT crumble_dim
-                JSR Intensity_3F
-                JSR Intensity_3F
-                BRA crumble_draw
-crumble_dim:
-                JSR Intensity_3F
-                BRA crumble_draw
-crumble_bright:
-                JSR Intensity_7F
-                
-crumble_draw:
-                LDA temp_y
-                LDB temp_x
-                JSR Moveto_d
-                JSR Dot_here
-                
-                INC particle_index
-                DEC particle_count
-                BNE crumble_loop
-                
-                JSR Intensity_5F
-                RTS
 
 
 ;***************************************************************************
@@ -502,4 +434,291 @@ atom_draw_dot:
                 DEC     particle_count
                 BNE     atom_loop
 
+                RTS
+
+;***************************************************************************
+; ENHANCED CRUMBLE EFFECT
+; - Clustered start positions (max 2 units apart)
+; - Controlled fall distance (CRUMBLE_FALL_MAX units before culling)
+; - All dots disappear at end of animation cycle
+;***************************************************************************
+
+
+;***************************************************************************
+; ENHANCED CRUMBLE EFFECT - "RAIN" VERSION
+; - All dots start clustered together (within 2 units)
+; - Fall like rain continuously downward
+; - Disappear after falling CRUMBLE_FALL_MAX units
+; - No respawning - they just rain away until all are gone
+;***************************************************************************
+
+;---------------------------------------------------------------------------
+; Tuning constants for enhanced crumble
+;---------------------------------------------------------------------------
+CRUMBLE_MAX_DOTS_ENH   EQU 16      ; Max dots used by crumble rain
+CRUMBLE_CLUSTER_RADIUS EQU 3       ; Max distance from cluster center (2 units)
+CRUMBLE_FALL_MAX       EQU 10      ; Max fall distance before culling
+CRUMBLE_FALL_SPEED     EQU 1       ; Fall speed divider (lower = faster)
+CRUMBLE_STAGGER        EQU 4       ; Frames between dot releases
+
+;***************************************************************************
+; Effect: Enhanced Crumble (Rain)
+; - Points start clustered within CRUMBLE_CLUSTER_RADIUS of each other
+; - Fall continuously downward like rain
+; - Each dot starts falling at a staggered time
+; - Disappear after falling CRUMBLE_FALL_MAX units
+; - Eventually all dots are gone
+;***************************************************************************
+draw_crumble_enhanced:
+                LDA     #45
+                STA     VIA_t1_cnt_lo
+                
+                LDB     #20
+                STB     particle_count
+                CLR     particle_index
+                
+crumble_enh_loop:
+                ; Calculate fixed starting position for this particle
+                ; All particles have same small cluster positions
+                LDA     particle_index
+                LSLA
+                LSLA
+                LSLA
+                ADDA    particle_index      ; *9 for angular distribution
+                STA     temp_angle
+                
+                ; X position - small cluster radius
+                LDA     temp_angle
+                JSR     calc_sine
+                LDB     #CRUMBLE_CLUSTER_RADIUS
+                JSR     multiply_by_b
+                STA     temp_x              ; Fixed X per particle
+                
+                ; Y starting position - small cluster radius  
+                LDA     temp_angle
+                JSR     calc_cosine
+                LDB     #CRUMBLE_CLUSTER_RADIUS
+                JSR     multiply_by_b
+                STA     temp_speed          ; Store starting Y
+                
+                ; Calculate how long this particle has been falling
+                ; Each particle starts at a different frame (staggered release)
+                ; fall_time = frame_counter - (particle_index * CRUMBLE_STAGGER)
+                LDA     particle_index
+                LDB     #CRUMBLE_STAGGER
+                JSR     multiply_by_b       ; A = index * stagger
+                STA     temp_phase          ; Save stagger offset
+                
+                LDA     frame_counter
+                SUBA    temp_phase          ; fall_time = frame - offset
+                
+                ; If negative, this particle hasn't been released yet
+                BPL     crumble_enh_falling
+                ; Not released yet - skip this particle
+                BRA     crumble_enh_skip_dot
+                
+crumble_enh_falling:
+                ; Divide by speed factor for fall distance
+                ; fall_distance = fall_time / CRUMBLE_FALL_SPEED
+                LSRA                        ; Divide by 2 (CRUMBLE_FALL_SPEED)
+                STA     temp_radius         ; Store fall distance
+                
+                ; Check if particle has fallen beyond max distance
+                CMPA    #CRUMBLE_FALL_MAX
+                BHS     crumble_enh_skip_dot ; Gone - don't draw
+                
+                ; Calculate current Y position
+                ; Y = starting_Y - fall_distance (negative = down)
+                NEGA                        ; Make negative for downward
+                ADDA    temp_speed          ; Add to starting Y
+                STA     temp_y
+                
+                ; Calculate intensity based on how far it has fallen
+                LDA     temp_radius         ; Get fall distance
+                
+                ; Brightness zones
+                CMPA    #8
+                BLT     crumble_enh_bright
+                CMPA    #15
+                BLT     crumble_enh_mid
+                CMPA    #20
+                BLT     crumble_enh_dim
+                
+                ; Fade out zone (20-25 units)
+                ; Progressive fade in final 5 units
+                CMPA    #22
+                BLT     crumble_enh_fade1
+                CMPA    #23
+                BLT     crumble_enh_fade2
+                CMPA    #24
+                BLT     crumble_enh_fade3
+                
+                ; Almost invisible
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_enh_draw
+                
+crumble_enh_fade3:
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_enh_draw
+                
+crumble_enh_fade2:
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_enh_draw
+                
+crumble_enh_fade1:
+                JSR     Intensity_3F
+                BRA     crumble_enh_draw
+                
+crumble_enh_dim:
+                JSR     Intensity_5F
+                BRA     crumble_enh_draw
+                
+crumble_enh_mid:
+                JSR     Intensity_5F
+                BRA     crumble_enh_draw
+                
+crumble_enh_bright:
+                JSR     Intensity_7F
+                
+crumble_enh_draw:
+                ; Draw the dot
+                LDA     temp_y
+                LDB     temp_x
+                JSR     Moveto_d
+                JSR     Dot_here
+                
+crumble_enh_skip_dot:
+                INC     particle_index
+                DEC     particle_count
+                BNE     crumble_enh_loop
+                
+                ; Restore default intensity
+                JSR     Intensity_5F
+                RTS
+
+
+;***************************************************************************
+; Alternative: Faster rain with tighter clustering
+;***************************************************************************
+CRUMBLE_CLUSTER_TIGHT  EQU 1       ; Ultra-tight clustering
+CRUMBLE_STAGGER_FAST   EQU 2       ; Faster stagger
+
+draw_crumble_tight:
+                LDA     #45
+                STA     VIA_t1_cnt_lo
+                
+                LDB     #20
+                STB     particle_count
+                CLR     particle_index
+                
+crumble_tight_loop:
+                ; Tight angular distribution
+                LDA     particle_index
+                LSLA
+                LSLA
+                LSLA
+                LSLA                        ; *16
+                STA     temp_angle
+                
+                ; X with tight radius
+                LDA     temp_angle
+                JSR     calc_sine
+                LDB     #CRUMBLE_CLUSTER_TIGHT
+                JSR     multiply_by_b
+                STA     temp_x
+                
+                ; Y starting position
+                LDA     temp_angle
+                JSR     calc_cosine
+                LDB     #CRUMBLE_CLUSTER_TIGHT
+                JSR     multiply_by_b
+                STA     temp_speed
+                
+                ; Stagger calculation
+                LDA     particle_index
+                LDB     #CRUMBLE_STAGGER_FAST
+                JSR     multiply_by_b
+                STA     temp_phase
+                
+                LDA     frame_counter
+                SUBA    temp_phase
+                BPL     crumble_tight_falling
+                BRA     crumble_tight_skip
+                
+crumble_tight_falling:
+                LSRA                        ; Divide by 2
+                STA     temp_radius
+                
+                CMPA    #CRUMBLE_FALL_MAX
+                BHS     crumble_tight_skip
+                
+                NEGA
+                ADDA    temp_speed
+                STA     temp_y
+                
+                ; Same intensity logic
+                LDA     temp_radius
+                CMPA    #8
+                BLT     crumble_tight_bright
+                CMPA    #15
+                BLT     crumble_tight_mid
+                CMPA    #20
+                BLT     crumble_tight_dim
+                CMPA    #22
+                BLT     crumble_tight_fade1
+                CMPA    #23
+                BLT     crumble_tight_fade2
+                CMPA    #24
+                BLT     crumble_tight_fade3
+                
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_tight_draw
+                
+crumble_tight_fade3:
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_tight_draw
+                
+crumble_tight_fade2:
+                JSR     Intensity_3F
+                JSR     Intensity_3F
+                BRA     crumble_tight_draw
+                
+crumble_tight_fade1:
+                JSR     Intensity_3F
+                BRA     crumble_tight_draw
+                
+crumble_tight_dim:
+                JSR     Intensity_5F
+                BRA     crumble_tight_draw
+                
+crumble_tight_mid:
+                JSR     Intensity_5F
+                BRA     crumble_tight_draw
+                
+crumble_tight_bright:
+                JSR     Intensity_7F
+                
+crumble_tight_draw:
+                LDA     temp_y
+                LDB     temp_x
+                JSR     Moveto_d
+                JSR     Dot_here
+                
+crumble_tight_skip:
+                INC     particle_index
+                DEC     particle_count
+                BNE     crumble_tight_loop
+                
+                JSR     Intensity_5F
                 RTS
